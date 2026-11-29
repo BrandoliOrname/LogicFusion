@@ -689,6 +689,22 @@
                (pos (evaluar-expresion exp-pos amb)))
           (buscar-en-vector vec pos)))
 
+      ;; Los mutadores modifican el vector recibido y retornan ese mismo vector
+      (modificar-vector (id exp-pos exp-valor)
+        (let* ((pos (evaluar-expresion exp-pos amb))
+               (valor (evaluar-expresion exp-valor amb)))
+          (aplicar-set-vector id amb pos valor)))
+      (agregar-vector (id exp-valor)
+        (aplicar-append-vector id amb (evaluar-expresion exp-valor amb)))
+      (insertar-vector (id exp-pos exp-valor)
+        (let* ((pos (evaluar-expresion exp-pos amb))
+               (valor (evaluar-expresion exp-valor amb)))
+          (aplicar-insert-vector id amb pos valor)))
+      (eliminar-vector (exp-vec exp-pos)
+        (let* ((vec (exigir-vector 'delete-val-vector (evaluar-expresion exp-vec amb)))
+               (pos (evaluar-expresion exp-pos amb)))
+          (quitar-de-vector! vec pos)))
+
       (sat-resolver (exp)
         (resolver-sat (evaluar-expresion exp amb)))
 
@@ -1675,6 +1691,80 @@
                         "La posicion ~a no esta inicializada: guarda el vector en una variable vector<T>, por ejemplo vector<int> v = make-vector(3);"
                         pos)
             elemento)))))
+
+; validar-elemento-vector:
+; Proposito:
+; Sym x Sym x T x V -> V : Si el tipo declarado de la variable id es vector<T>,
+; coerciona el valor a T (un int pasa a float en un vector<float>) y verifica que
+; sea de tipo T; retorna el valor ya coercionado o lanza un error con el nombre
+; de la primitiva. Con cualquier otro tipo declarado (por ejemplo void) no valida
+; y retorna el valor. Es la hermana de validar-par-diccionario.
+(define validar-elemento-vector
+  (lambda (primitiva id tipo-variable valor)
+    (cases tipo tipo-variable
+      (tipo-complejo (tc)
+        (cases tipo-compuesto tc
+          (vector-tipo (tipo-elem)
+            (let ((convertido (coercionar-tipo (tipo-simple tipo-elem) valor)))
+              (if (validar-tipo (tipo-simple tipo-elem) convertido)
+                  convertido
+                  (eopl:error primitiva "Los elementos de ~a son de tipo ~a, se recibio ~a"
+                              id (nombre-tipo-primitivo tipo-elem) (mostrar-valor valor)))))
+          (else valor)))
+      (else valor))))
+
+; aplicar-set-vector:
+; Proposito:
+; Sym x Amb x V x V -> Vec : Busca la variable id (como set-dict, con
+; buscar-ligadura-para-modificar) para obtener el vector y su tipo declarado.
+; Valida el valor con validar-elemento-vector y la posicion (0..n-1), y cambia el
+; elemento con vector-set! sobre el vector de elementos. Retorna el mismo vector.
+(define aplicar-set-vector
+  (lambda (id amb pos valor)
+    (let* ((ligadura (buscar-ligadura-para-modificar amb id))
+           (vec (exigir-vector 'set-vector (deref (car ligadura))))
+           (elemento (validar-elemento-vector 'set-vector id (cadr ligadura) valor)))
+      (begin
+        (exigir-posicion-vector 'set-vector pos (tamano-vector vec))
+        (vector-set! (obtener-elementos vec) pos elemento)
+        vec))))
+
+; aplicar-append-vector:
+; Proposito:
+; Sym x Amb x V -> Vec : Agrega el valor al final del vector de la variable id,
+; validandolo con el tipo declarado vector<T>. Retorna el mismo vector.
+(define aplicar-append-vector
+  (lambda (id amb valor)
+    (let* ((ligadura (buscar-ligadura-para-modificar amb id))
+           (vec (exigir-vector 'append-vector (deref (car ligadura))))
+           (elemento (validar-elemento-vector 'append-vector id (cadr ligadura) valor)))
+      (cambiar-elementos! vec (append (elementos-vector->lista vec) (list elemento))))))
+
+; aplicar-insert-vector:
+; Proposito:
+; Sym x Amb x V x V -> Vec : Inserta el valor en la posicion pos (0..n; n es al
+; final) del vector de la variable id, validandolo con el tipo declarado
+; vector<T>. Los elementos desde pos pasan una posicion a la derecha. Retorna el
+; mismo vector.
+(define aplicar-insert-vector
+  (lambda (id amb pos valor)
+    (let* ((ligadura (buscar-ligadura-para-modificar amb id))
+           (vec (exigir-vector 'insert-val-vector (deref (car ligadura))))
+           (elemento (validar-elemento-vector 'insert-val-vector id (cadr ligadura) valor)))
+      (begin
+        (exigir-posicion-vector 'insert-val-vector pos (+ (tamano-vector vec) 1))
+        (cambiar-elementos! vec (insertar-en-lista (elementos-vector->lista vec) pos elemento))))))
+
+; quitar-de-vector!:
+; Proposito:
+; Vec x V -> Vec : Elimina el elemento de la posicion pos (0..n-1); los elementos
+; a su derecha pasan una posicion a la izquierda. No necesita el tipo porque no
+; agrega valores. Retorna el mismo vector.
+(define quitar-de-vector!
+  (lambda (vec pos)
+    (begin
+      (exigir-posicion-vector 'delete-val-vector pos (tamano-vector vec))
+      (cambiar-elementos! vec (eliminar-de-lista (elementos-vector->lista vec) pos)))))
 
 ;; ============================================================================
 ;; INSTANCIAS SAT
