@@ -47,6 +47,7 @@
 ;;                | "keys" "(" expresion ")" | "values" "(" expresion ")"
 ;;                | "FNC" entero "(" clausula { "and" clausula } ")" | "solve" "(" expresion ")"
 ;;                | "while" "(" expresion ")" "{" expresion ";" { expresion ";" } "}"
+;;                | "for" "(" expresion ";" expresion ";" expresion ")" "{" expresion ";" { expresion ";" } "}"
 ;;                | "BLOCK" "{" expresion ";" { expresion ";" } "}"
 ;;                | "LOCALS" "{" definicion { definicion } "}"
 ;;                  "{" expresion ";" { expresion ";" } "}"
@@ -220,6 +221,8 @@
     (operando ("solve" "(" expresion ")") sat-resolver)
 
     (operando ("while" "(" expresion ")" "{" expresion ";" (arbno expresion ";") "}") ciclo-while)
+
+    (operando ("for" "(" expresion ";" expresion ";" expresion ")" "{" expresion ";" (arbno expresion ";") "}") ciclo-for)
 
     ;; Expresion de asignacion (modificar/actualizar variables)
     (expresion ("set" identificador "->" expresion) asignar-expresion)
@@ -573,6 +576,9 @@
                         casos cuerpos cuerpo-default amb))
       (ciclo-while (condicion primera restantes)
         (ejecutar-while condicion primera restantes amb))
+      (ciclo-for (inicio condicion actualizacion primera restantes)
+        (begin (evaluar-expresion inicio amb)
+               (ejecutar-for condicion actualizacion primera restantes amb)))
       (bloque-expresion (primera restantes)
         (evaluar-cuerpo-secuencia primera restantes amb))
       (locales-expresion (primera-def otras-defs primera-exp otras-exps)
@@ -1551,6 +1557,15 @@
     (let repetir ((ultimo #f))
       (if (valor-verdad? (evaluar-expresion condicion amb))
           (repetir (evaluar-cuerpo-secuencia primera restantes amb)) ultimo))))
+
+;; ============================================================================
+(define ejecutar-for
+  (lambda (condicion actualizacion primera restantes amb)
+    (let repetir ((ultimo #f))
+      (if (valor-verdad? (evaluar-expresion condicion amb))
+          (let ((valor (evaluar-cuerpo-secuencia primera restantes amb)))
+            (evaluar-expresion actualizacion amb)
+            (repetir valor)) ultimo))))
 
 ;; ============================================================================
 ;; FUNCIONES AUXILIARES
