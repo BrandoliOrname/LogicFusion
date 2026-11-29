@@ -8,7 +8,7 @@ Jorge Luis Junior Lasprilla Prada - 2420662
 % Link del repositorio de GitHub
 https://github.com/BrandoliOrname/LogicFusion
 ```
-# ==🟡Pregunta No. 2==
+# ==🟢Pregunta No. 2==
 
 ## Muestre mediante **un solo ejemplo** que su **interpretador** es capaz de almacenar todos los siguientes valores denotados:
 
@@ -40,7 +40,9 @@ GLOBALS {
     bool activo          = True;
     proc cuadrado        = lambda (int x) { return x * x; };
     list<int> numeros    = (1, 2, 3);
+    vector<int> numeros-v = [10, 20, 30];
     dict<string, int> edades = {"Juan": 25, "Ana": 30};
+    sat formula = FNC 2 ((1 or -2) and (-1 or 2));
 }
 PROGRAM {
     proc main = lambda () {
@@ -48,17 +50,12 @@ PROGRAM {
             int cuadradoDe4 = cuadrado(4);
         } {
             (numero, decimal, nombre, listaVacia, activo,
-             cuadradoDe4, numeros, ref-dict(edades, "Juan"));
+             cuadradoDe4, numeros, ref-vector(numeros-v, 2), ref-dict(edades, 
+             "Juan"), solve(formula));
         };
     };
 }
-(10 5.25 "LogicFusion" () #t 16 (1 2 3) 25)
-
-% Vectores 
-Falta por implementar
-
-% Instancias SAT
-Falta por implementar
+(10 5.25 "LogicFusion" () #t 16 (1 2 3) 30 25 (satisfactible (#f #f)))
 ```
 
 # ==🟢Pregunta No. 3==
@@ -232,7 +229,7 @@ PROGRAM {
 ("Hola Oswaldo" 12)
 ```
 
-# ==🔴Pregunta No. 8==
+# ==🟢Pregunta No. 8==
 
 Demuestre que su **interpretador** es útil para programar. 
 
@@ -240,15 +237,45 @@ Elabore una función en su lenguaje de programación que reciba una lista de ent
 
 A continuación un posible ejemplo:
 
-```problema
-registroFactorial( (1, 2,3,4,7,9) )
+```logic-fusion
+GLOBALS {
+  $ Calcula el factorial de un numero entero n >= 0
+  proc factorial = lambda (int n) {
+    return if (n <= 1) { 1 } else { n * factorial(n ~ 1) };
+  };
+  
+  $ Recorre la lista y llena el vector con el factorial de cada elemento
+  proc llenar-factoriales = lambda (list<int> lst, vector<int> vec, int pos) {
+    return if (neg(empty?(lst))) {
+      BLOCK {
+        append-vector(vec, factorial(head(lst)));
+        llenar-factoriales(tail(lst), vec, pos + 1);
+      }
+    } else {
+      vec
+    };
+  };
 
-//retorna un registro en su representación interna. Por ejemplo
+  $ Funcion principal del ejercicio
+  proc registroFactorial = lambda (list<int> L) {
+    return LOCALS {
+      vector<int> vFactoriales = make-vector(0);
+      dict<string, void> resultado = create-dict();
+    } {
+      llenar-factoriales(L, vFactoriales, 0);
+      set-dict(resultado, "valores", L);
+      set-dict(resultado, "factoriales", vFactoriales);
+      resultado;
+    };
+  };
 
-{
-	"valores": (1,2,3,4,7,9), 
-    "factoriales": [1,2,6,24,5040,362880]
 }
+PROGRAM {
+  proc main = lambda () {
+    return registroFactorial((1, 2, 3, 4, 7, 9));
+  };
+}
+#(struct:un-diccionario #(("valores" "factoriales") #((1 2 3 4 7 9) #(struct:un-vector-lf #(#(1 2 6 24 5040 362880))))))
 ```
 
 //La sintaxis del ejemplo es simplemente explicativa y puede diferir de la suya.
