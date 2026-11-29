@@ -45,6 +45,7 @@
 ;;                | "ref-dict" "(" expresion "," expresion ")"
 ;;                | "set-dict" "(" identificador "," expresion "," expresion ")"
 ;;                | "keys" "(" expresion ")" | "values" "(" expresion ")"
+;;                | "FNC" entero "(" clausula { "and" clausula } ")" | "solve" "(" expresion ")"
 ;;                | "BLOCK" "{" expresion ";" { expresion ";" } "}"
 ;;                | "LOCALS" "{" definicion { definicion } "}"
 ;;                  "{" expresion ";" { expresion ";" } "}"
@@ -636,6 +637,9 @@
         (let* ((clave (evaluar-expresion exp-clave amb))
                (valor (evaluar-expresion exp-valor amb)))
           (aplicar-set-dict id amb clave valor)))
+
+      (sat-resolver (exp)
+        (resolver-sat (evaluar-expresion exp amb)))
 
       ;; Instancias SAT
       (sat-instancia (n primera otras)
@@ -1501,6 +1505,39 @@
        (eopl:error 'instancia-sat
                    "El literal ~s esta fuera del rango 1..~s de variables" (car literales) n))
       (else (validar-clausula-sat n (cdr literales))))))
+
+;; ============================================================================
+;; Busca primero False y luego True; retorna un estado y una asignacion completa.
+(define resolver-sat
+  (lambda (instancia)
+    (if (instancia-sat? instancia)
+        (cases instancia-sat instancia
+          (valor-sat (n clausulas)
+            (let ((solucion (buscar-asignacion-sat n clausulas '())))
+              (if solucion (list 'satisfactible solucion)
+                  (list 'insatisfactible '())))))
+        (eopl:error 'solve "Se esperaba una instancia sat, se recibio ~a" (nombre-tipo-valor instancia)))))
+
+(define buscar-asignacion-sat
+  (lambda (restantes clausulas asignacion)
+    (if (= restantes 0)
+        (if (satisface-clausulas? clausulas asignacion) asignacion #f)
+        (or (buscar-asignacion-sat (- restantes 1) clausulas (append asignacion (list #f)))
+            (buscar-asignacion-sat (- restantes 1) clausulas (append asignacion (list #t)))))))
+
+(define satisface-clausulas?
+  (lambda (clausulas asignacion)
+    (if (null? clausulas) #t
+        (and (satisface-clausula? (car clausulas) asignacion)
+             (satisface-clausulas? (cdr clausulas) asignacion)))))
+
+(define satisface-clausula?
+  (lambda (literales asignacion)
+    (if (null? literales) #f
+        (let* ((literal (car literales))
+               (valor (list-ref asignacion (- (abs literal) 1))))
+          (or (if (< literal 0) (not valor) valor)
+              (satisface-clausula? (cdr literales) asignacion))))))
 
 ;; ============================================================================
 ;; FUNCIONES AUXILIARES
