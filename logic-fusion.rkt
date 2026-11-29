@@ -48,6 +48,7 @@
 ;;                | "FNC" entero "(" clausula { "and" clausula } ")" | "solve" "(" expresion ")"
 ;;                | "while" "(" expresion ")" "{" expresion ";" { expresion ";" } "}"
 ;;                | "for" "(" expresion ";" expresion ";" expresion ")" "{" expresion ";" { expresion ";" } "}"
+;;                | "print" "(" expresion ")"
 ;;                | "BLOCK" "{" expresion ";" { expresion ";" } "}"
 ;;                | "LOCALS" "{" definicion { definicion } "}"
 ;;                  "{" expresion ";" { expresion ";" } "}"
@@ -223,6 +224,9 @@
     (operando ("while" "(" expresion ")" "{" expresion ";" (arbno expresion ";") "}") ciclo-while)
 
     (operando ("for" "(" expresion ";" expresion ";" expresion ")" "{" expresion ";" (arbno expresion ";") "}") ciclo-for)
+
+    ;; print muestra y retorna el valor.
+    (operando ("print" "(" expresion ")") imprimir-expresion)
 
     ;; Expresion de asignacion (modificar/actualizar variables)
     (expresion ("set" identificador "->" expresion) asignar-expresion)
@@ -579,6 +583,9 @@
       (ciclo-for (inicio condicion actualizacion primera restantes)
         (begin (evaluar-expresion inicio amb)
                (ejecutar-for condicion actualizacion primera restantes amb)))
+      (imprimir-expresion (exp)
+        (let ((valor (evaluar-expresion exp amb)))
+          (display valor) (newline) valor))
       (bloque-expresion (primera restantes)
         (evaluar-cuerpo-secuencia primera restantes amb))
       (locales-expresion (primera-def otras-defs primera-exp otras-exps)
