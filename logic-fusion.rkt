@@ -516,7 +516,9 @@
           (lista-tipo (t)
             (and (list? valor)
                  (todos-del-tipo? t valor)))
-          (vector-tipo (t) (vector? valor))
+          (vector-tipo (t)
+            (and (vector-lf? valor)
+                 (todos-del-tipo? t (elementos-vector->lista valor))))
           (proc-tipo () (procedimiento? valor))
           (sat-tipo () (instancia-sat? valor))
           ;; dict<T,U>: todas las claves de tipo T y todos los valores de tipo U
@@ -887,7 +889,10 @@
                 (exact->inexact valor)   ; int -> float automaticamente
                 valor))
           (else valor)))                 ; int, string, bool, void: sin cambio
-      (tipo-complejo (tc) valor))))      ; listas, vectores: sin cambio
+      (tipo-complejo (tc)
+        (cases tipo-compuesto tc
+          (vector-tipo (t) (coercionar-vector t valor))
+          (else valor))))))                ; listas, dicts, proc, sat: sin cambio     ; listas, vectores: sin cambio
 
 ; longitud-de-cadena:
 ; Proposito:
@@ -976,7 +981,7 @@
       ((boolean? valor) "bool")
       ((string? valor) "string")
       ((list? valor) "list")
-      ((vector? valor) "vector")
+      ((vector-lf? valor) "vector")
       ((procedimiento? valor) "proc")
       ((instancia-sat? valor) "sat")
       ((diccionario? valor) "dict")
@@ -1573,6 +1578,63 @@
     (if (= pos 0)
         (cdr lista)
         (cons (car lista) (eliminar-de-lista (cdr lista) (- pos 1))))))
+
+; casilla-vacia:
+; make-vector(n) no conoce el tipo T del vector que se va a declarar
+; (vector<int> v = make-vector(3);), asi que crea sus n casillas con este valor.
+; Cuando el vector se liga a una variable o parametro de tipo vector<T>,
+; coercionar-vector reemplaza cada casilla vacia por el valor por defecto de T.
+(define casilla-vacia 'sin-inicializar)
+
+; casilla-vacia?:
+; Proposito:
+; V -> B : Retorna #t si el valor es una casilla sin inicializar.
+(define casilla-vacia?
+  (lambda (valor)
+    (eqv? valor casilla-vacia)))
+
+; valor-por-defecto:
+; Proposito:
+; TP -> V : Retorna el valor con que se inicializan las casillas de un vector<T>
+; creado con make-vector: 0 para int, 0.0 para float, "" para string, False para
+; bool y 0 para void.
+(define valor-por-defecto
+  (lambda (tp)
+    (cases tipo-primitivo tp
+      (entero-tipo () 0)
+      (decimal-tipo () 0.0)
+      (cadena-tipo () "")
+      (booleano-tipo () #f)
+      (void-tipo () 0))))
+
+; coercionar-elemento:
+; Proposito:
+; TP x V -> V : Retorna el valor por defecto de T si la casilla esta vacia; si no,
+; coerciona el elemento al tipo T (un int en un vector<float> pasa a float).
+(define coercionar-elemento
+  (lambda (tipo-prim elemento)
+    (if (casilla-vacia? elemento)
+        (valor-por-defecto tipo-prim)
+        (coercionar-tipo (tipo-simple tipo-prim) elemento))))
+
+; coercionar-vector:
+; Proposito:
+; TP x V -> V : Si el valor es un vector, coerciona cada elemento con
+; coercionar-elemento. Si ningun elemento cambia retorna el mismo vector (asi dos
+; variables pueden compartirlo); si alguno cambia retorna un vector nuevo y no
+; toca el original, porque el original puede estar ligado a una variable de otro
+; tipo (vector<int> a = [1, 2]; vector<float> b = a;). Si el valor no es un
+; vector lo retorna sin cambio: validar-tipo se encarga de rechazarlo.
+(define coercionar-vector
+  (lambda (tipo-prim valor)
+    (if (vector-lf? valor)
+        (let* ((elementos (elementos-vector->lista valor))
+               (convertidos (map (lambda (e) (coercionar-elemento tipo-prim e))
+                                 elementos)))
+          (if (equal? elementos convertidos)
+              valor
+              (construir-vector-lf convertidos)))
+        valor)))
 
 ;; ============================================================================
 ;; INSTANCIAS SAT
