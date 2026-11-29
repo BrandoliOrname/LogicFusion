@@ -235,7 +235,14 @@ Demuestre que su **interpretador** es útil para programar. 
 
 Elabore una función en su lenguaje de programación que reciba una lista de enteros L y retorne un registro (o diccionario) con dos claves: "valores" y "factoriales". La clave "valores" debe tener asociada una lista con los mismos valores de L y la clave "factoriales" debe tener asociada un vector con el factorial de cada valor de la lista L.  Las funciones auxiliares (si las requiere) se pueden desarrollar utilizando los ciclos de repetición del lenguaje o recursión.
 
-A continuación un posible ejemplo:
+Puede crear las funciones auxiliares que requiera
+
+**Evaluación**: Se asignará el 100% de los puntos si el programa cumple con los requerimientos. De lo contrario:  
+- Si sólo retorna la lista con los factoriales se asignará el 20% de los puntos  
+- Si sólo retorna el registro con la lista de valores se asignaran 30% de los puntos  
+- Si sólo retorna el registro con el vector de factoriales se asignaran 40% de los puntos
+
+### Respuesta
 
 ```logic-fusion
 GLOBALS {
@@ -276,26 +283,6 @@ PROGRAM {
   };
 }
 #(struct:un-diccionario #(("valores" "factoriales") #((1 2 3 4 7 9) #(struct:un-vector-lf #(#(1 2 6 24 5040 362880))))))
-```
-
-//La sintaxis del ejemplo es simplemente explicativa y puede diferir de la suya.
-
-Puede crear las funciones auxiliares que requiera
-
-**Evaluación**: Se asignará el 100% de los puntos si el programa cumple con los requerimientos. De lo contrario:  
-- Si sólo retorna la lista con los factoriales se asignará el 20% de los puntos  
-- Si sólo retorna el registro con la lista de valores se asignaran 30% de los puntos  
-- Si sólo retorna el registro con el vector de factoriales se asignaran 40% de los puntos
-
-### Respuesta
-
-Nos falta crear la estructura de dato vector y diccionario (los procedimientos recursivos ya estan)
-
-``` logic-fusion
-GLOBALS {}
-PROGRAM {
-	proc main = lambda () { return ...; };
-}
 ```
 
 # ==🟢Pregunta No. 9==
