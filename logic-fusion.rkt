@@ -904,8 +904,9 @@
 ; T x V -> V : Si el tipo declarado es float y el valor es un numero, lo
 ; convierte a decimal (float x = 20 guarda 20.0). Cualquier otro caso se
 ; retorna sin cambio: un float en un int NO se trunca, validar-tipo debe
-; rechazarlo con error de tipo. Se usa al crear (variable y constante) y al
-; asignar (set).
+; rechazarlo con error de tipo. Se usa al crear (variable y constante), 
+; al asignar (set) y al pasar argumentos a un procedimiento. Para vector<T> 
+; delega en coercionar-vector (int -> float y casillas de make-vector).
 (define coercionar-tipo
   (lambda (tipo-dato valor)
     (cases tipo tipo-dato
@@ -919,7 +920,7 @@
       (tipo-complejo (tc)
         (cases tipo-compuesto tc
           (vector-tipo (t) (coercionar-vector t valor))
-          (else valor))))))                ; listas, dicts, proc, sat: sin cambio     ; listas, vectores: sin cambio
+          (else valor))))))                ; listas, dicts, proc, sat: sin cambio
 
 ; longitud-de-cadena:
 ; Proposito:
@@ -1673,7 +1674,7 @@
     (if (and (entero? tamano) (>= tamano 0))
         (un-vector-lf (vector (make-vector tamano casilla-vacia)))
         (eopl:error 'make-vector
-                    "El tamano debe ser un int mayor o igual a 0"
+                    "El tamano debe ser un int mayor o igual a 0, se recibio: ~a"
                     (mostrar-valor tamano)))))
 
 ; buscar-en-vector:
