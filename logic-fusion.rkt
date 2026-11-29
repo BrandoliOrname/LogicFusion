@@ -45,6 +45,10 @@
 ;;                | "ref-dict" "(" expresion "," expresion ")"
 ;;                | "set-dict" "(" identificador "," expresion "," expresion ")"
 ;;                | "keys" "(" expresion ")" | "values" "(" expresion ")"
+;;                | "FNC" entero "(" clausula { "and" clausula } ")" | "solve" "(" expresion ")"
+;;                | "while" "(" expresion ")" "{" expresion ";" { expresion ";" } "}"
+;;                | "for" "(" expresion ";" expresion ";" expresion ")" "{" expresion ";" { expresion ";" } "}"
+;;                | "print" "(" expresion ")"
 ;;                | "BLOCK" "{" expresion ";" { expresion ";" } "}"
 ;;                | "LOCALS" "{" definicion { definicion } "}"
 ;;                  "{" expresion ";" { expresion ";" } "}"
@@ -205,6 +209,24 @@
     (operando ("values" "(" expresion ")") valores-diccionario)
     ;; set-dict recibe el nombre de la variable para validar con su tipo dict<T,U>
     (operando ("set-dict" "(" identificador "," expresion "," expresion ")") modificar-diccionario)
+
+    ;; Instancias SAT (FNC). FNC n ( (l or l ...) and (l or l ...) ... )
+    ;; Los literales son los tokens numericos de la lexica: entero-positivo es una
+    ;; variable (x) y entero-negativo es su negacion (-x).
+    (operando ("FNC" entero-positivo "(" clausula-sat (arbno "and" clausula-sat) ")")
+              sat-instancia)
+    (clausula-sat ("(" literal-sat (arbno "or" literal-sat) ")") una-clausula)
+    (literal-sat (entero-positivo) literal-positivo)
+    (literal-sat (entero-negativo) literal-negativo)
+    ;; solve(e): resuelve una instancia SAT por busqueda exhaustiva
+    (operando ("solve" "(" expresion ")") sat-resolver)
+
+    (operando ("while" "(" expresion ")" "{" expresion ";" (arbno expresion ";") "}") ciclo-while)
+
+    (operando ("for" "(" expresion ";" expresion ";" expresion ")" "{" expresion ";" (arbno expresion ";") "}") ciclo-for)
+
+    ;; print muestra y retorna el valor.
+    (operando ("print" "(" expresion ")") imprimir-expresion)
 
     ;; Expresion de asignacion (modificar/actualizar variables)
     (expresion ("set" identificador "->" expresion) asignar-expresion)
@@ -476,6 +498,7 @@
                  (todos-del-tipo? t valor)))
           (vector-tipo (t) (vector? valor))
           (proc-tipo () (procedimiento? valor))
+          (sat-tipo () (instancia-sat? valor))
           ;; dict<T,U>: todas las claves de tipo T y todos los valores de tipo U
           (diccionario-tipo (tipo-clave tipo-valor)
             (and (diccionario? valor)
@@ -555,6 +578,14 @@
       (operando-switch (exp-evaluada casos cuerpos cuerpo-default)
         (evaluar-switch (evaluar-expresion exp-evaluada amb)
                         casos cuerpos cuerpo-default amb))
+      (ciclo-while (condicion primera restantes)
+        (ejecutar-while condicion primera restantes amb))
+      (ciclo-for (inicio condicion actualizacion primera restantes)
+        (begin (evaluar-expresion inicio amb)
+               (ejecutar-for condicion actualizacion primera restantes amb)))
+      (imprimir-expresion (exp)
+        (let ((valor (evaluar-expresion exp amb)))
+          (display valor) (newline) valor))
       (bloque-expresion (primera restantes)
         (evaluar-cuerpo-secuencia primera restantes amb))
       (locales-expresion (primera-def otras-defs primera-exp otras-exps)
@@ -624,6 +655,13 @@
         (let* ((clave (evaluar-expresion exp-clave amb))
                (valor (evaluar-expresion exp-valor amb)))
           (aplicar-set-dict id amb clave valor)))
+
+      (sat-resolver (exp)
+        (resolver-sat (evaluar-expresion exp amb)))
+
+      ;; Instancias SAT
+      (sat-instancia (n primera otras)
+                     (construir-instancia-sat n (cons primera otras)))          
       
 
       (else (eopl:error 'evaluar-operando "operando no soportado: ~s" dato-operando))
@@ -920,6 +958,7 @@
       ((list? valor) "list")
       ((vector? valor) "vector")
       ((procedimiento? valor) "proc")
+      ((instancia-sat? valor) "sat")
       ((diccionario? valor) "dict")
       (else "desconocido"))))
 
@@ -1411,6 +1450,129 @@
                        (poner-en-diccionario! dic (car cs) (car vs))
                        (agregar (cdr cs) (cdr vs))))))))
         (agregar claves valores)))))
+
+;; ============================================================================
+;; INSTANCIAS SAT
+;; ============================================================================
+;; Una instancia SAT es un valor del lenguaje con estructura propia, 
+;; guarda la cantidad de variables y las clausulas ya convertidas a
+;; listas de enteros. Ejemplo: FNC 2 ((1 or -2) and (2)) queda como
+;; (valor-sat 2 '((1 -2) (2))).
+
+(define-datatype instancia-sat instancia-sat?
+  (valor-sat (num-variables integer?)
+                 (clausulas (list-of (list-of integer?)))))
+
+; construir-instancia-sat:
+; Proposito:
+; N x L(Clausula) -> InstanciaSat : Convierte las clausulas del ASA en listas de
+; enteros, valida la instancia y retorna el valor valor-sat. Lanza un error si
+; el numero de variables no es un entero positivo o si algun literal es 0 o se
+; sale del rango 1..n.
+(define construir-instancia-sat
+  (lambda (n clausulas)
+    (if (and (entero? n) (> n 0))
+        (let ((listas (map clausula-a-lista clausulas)))
+          (begin
+            (validar-literales-sat n listas)
+            (valor-sat n listas)))
+        (eopl:error 'instancia-sat
+                    "El numero de variables debe ser un entero positivo, se recibio: ~s" n))))
+
+; clausula-a-lista:
+; Proposito:
+; ClausulaSat -> L(N) : Retorna los literales de una clausula como lista de enteros.
+(define clausula-a-lista
+  (lambda (clausula)
+    (cases clausula-sat clausula
+      (una-clausula (primero otros)
+                    (map literal-a-entero (cons primero otros))))))
+
+; literal-a-entero:
+; Proposito:
+; LiteralSat -> N : x se representa como x y la negacion de x como -x.
+(define literal-a-entero
+  (lambda (literal)
+    (cases literal-sat literal
+      (literal-positivo (n) n)
+      (literal-negativo (n) n))))
+
+; validar-literales-sat:
+; Proposito:
+; N x L(L(N)) -> B : Retorna #t si todos los literales estan entre 1 y n (en
+; valor absoluto); si alguno es 0 o se sale del rango lanza un error.
+(define validar-literales-sat
+  (lambda (n clausulas)
+    (cond
+      ((null? clausulas) #t)
+      (else (begin
+              (validar-clausula-sat n (car clausulas))
+              (validar-literales-sat n (cdr clausulas)))))))
+
+; validar-clausula-sat:
+; Proposito:
+; N x L(N) -> B : Recorre los literales de una clausula y retorna #t si todos
+; son validos. Un literal es invalido si es 0 o si su valor absoluto es mayor que n 
+; En ese caso lanza un error con el literal y el rango permitido. Es la funcion que
+; validar-literales-sat llama una vez por cada clausula de la instancia.
+(define validar-clausula-sat
+  (lambda (n literales)
+    (cond
+      ((null? literales) #t)
+      ((or (= (car literales) 0) (> (car literales) n) (< (car literales) (- 0 n)))
+       (eopl:error 'instancia-sat
+                   "El literal ~s esta fuera del rango 1..~s de variables" (car literales) n))
+      (else (validar-clausula-sat n (cdr literales))))))
+
+;; ============================================================================
+;; Busca primero False y luego True; retorna un estado y una asignacion completa.
+(define resolver-sat
+  (lambda (instancia)
+    (if (instancia-sat? instancia)
+        (cases instancia-sat instancia
+          (valor-sat (n clausulas)
+            (let ((solucion (buscar-asignacion-sat n clausulas '())))
+              (if solucion (list 'satisfactible solucion)
+                  (list 'insatisfactible '())))))
+        (eopl:error 'solve "Se esperaba una instancia sat, se recibio ~a" (nombre-tipo-valor instancia)))))
+
+(define buscar-asignacion-sat
+  (lambda (restantes clausulas asignacion)
+    (if (= restantes 0)
+        (if (satisface-clausulas? clausulas asignacion) asignacion #f)
+        (or (buscar-asignacion-sat (- restantes 1) clausulas (append asignacion (list #f)))
+            (buscar-asignacion-sat (- restantes 1) clausulas (append asignacion (list #t)))))))
+
+(define satisface-clausulas?
+  (lambda (clausulas asignacion)
+    (if (null? clausulas) #t
+        (and (satisface-clausula? (car clausulas) asignacion)
+             (satisface-clausulas? (cdr clausulas) asignacion)))))
+
+(define satisface-clausula?
+  (lambda (literales asignacion)
+    (if (null? literales) #f
+        (let* ((literal (car literales))
+               (valor (list-ref asignacion (- (abs literal) 1))))
+          (or (if (< literal 0) (not valor) valor)
+              (satisface-clausula? (cdr literales) asignacion))))))
+
+;; ============================================================================
+;; False si no hay iteraciones; en otro caso, el ultimo valor del cuerpo.
+(define ejecutar-while
+  (lambda (condicion primera restantes amb)
+    (let repetir ((ultimo #f))
+      (if (valor-verdad? (evaluar-expresion condicion amb))
+          (repetir (evaluar-cuerpo-secuencia primera restantes amb)) ultimo))))
+
+;; ============================================================================
+(define ejecutar-for
+  (lambda (condicion actualizacion primera restantes amb)
+    (let repetir ((ultimo #f))
+      (if (valor-verdad? (evaluar-expresion condicion amb))
+          (let ((valor (evaluar-cuerpo-secuencia primera restantes amb)))
+            (evaluar-expresion actualizacion amb)
+            (repetir valor)) ultimo))))
 
 ;; ============================================================================
 ;; FUNCIONES AUXILIARES
