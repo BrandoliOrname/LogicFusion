@@ -678,6 +678,17 @@
                (valor (evaluar-expresion exp-valor amb)))
           (aplicar-set-dict id amb clave valor)))
 
+      ;; Vectores: los elementos del literal se evaluan de izquierda a derecha
+      (vector-literal (elementos)
+        (construir-vector-lf (map (lambda (e) (evaluar-expresion e amb)) elementos)))
+      (crear-vector (exp-tamano)
+        (construir-vector-sin-inicializar (evaluar-expresion exp-tamano amb)))
+      (vector-predicado (exp) (vector-lf? (evaluar-expresion exp amb)))
+      (referencia-vector (exp-vec exp-pos)
+        (let* ((vec (exigir-vector 'ref-vector (evaluar-expresion exp-vec amb)))
+               (pos (evaluar-expresion exp-pos amb)))
+          (buscar-en-vector vec pos)))
+
       (sat-resolver (exp)
         (resolver-sat (evaluar-expresion exp amb)))
 
@@ -1635,6 +1646,35 @@
               valor
               (construir-vector-lf convertidos)))
         valor)))
+
+; construir-vector-sin-inicializar:
+; Proposito:
+; V -> Vec : Procedimiento de make-vector(n). Retorna un vector con n casillas
+; vacias (casilla-vacia); coercionar-vector las llena cuando se conoce el tipo
+; T del vector. Lanza un error si n no es un int mayor o igual a 0.
+(define construir-vector-sin-inicializar
+  (lambda (tamano)
+    (if (and (entero? tamano) (>= tamano 0))
+        (un-vector-lf (vector (make-vector tamano casilla-vacia)))
+        (eopl:error 'make-vector
+                    "El tamano debe ser un int mayor o igual a 0"
+                    (mostrar-valor tamano)))))
+
+; buscar-en-vector:
+; Proposito:
+; Vec x V -> V : Retorna el elemento de la posicion pos (desde 0). Lanza un error
+; si la posicion no es un int valido o si la casilla nunca se inicializo (un
+; make-vector que no se ligo a una variable o parametro de tipo vector<T>).
+(define buscar-en-vector
+  (lambda (vec pos)
+    (begin
+      (exigir-posicion-vector 'ref-vector pos (tamano-vector vec))
+      (let ((elemento (vector-ref (obtener-elementos vec) pos)))
+        (if (casilla-vacia? elemento)
+            (eopl:error 'ref-vector
+                        "La posicion ~a no esta inicializada: guarda el vector en una variable vector<T>, por ejemplo vector<int> v = make-vector(3);"
+                        pos)
+            elemento)))))
 
 ;; ============================================================================
 ;; INSTANCIAS SAT
