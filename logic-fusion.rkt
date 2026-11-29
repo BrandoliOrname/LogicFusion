@@ -45,6 +45,13 @@
 ;;                | "ref-dict" "(" expresion "," expresion ")"
 ;;                | "set-dict" "(" identificador "," expresion "," expresion ")"
 ;;                | "keys" "(" expresion ")" | "values" "(" expresion ")"
+;;                | "[" { expresion "," } "]"
+;;                | "make-vector" "(" expresion ")" | "vector?" "(" expresion ")"
+;;                | "ref-vector" "(" expresion "," expresion ")"
+;;                | "set-vector" "(" identificador "," expresion "," expresion ")"
+;;                | "append-vector" "(" identificador "," expresion ")"
+;;                | "delete-val-vector" "(" expresion "," expresion ")"
+;;                | "insert-val-vector" "(" identificador "," expresion "," expresion ")"
 ;;                | "FNC" entero "(" clausula { "and" clausula } ")" | "solve" "(" expresion ")"
 ;;                | "while" "(" expresion ")" "{" expresion ";" { expresion ";" } "}"
 ;;                | "for" "(" expresion ";" expresion ";" expresion ")" "{" expresion ";" { expresion ";" } "}"
@@ -209,6 +216,19 @@
     (operando ("values" "(" expresion ")") valores-diccionario)
     ;; set-dict recibe el nombre de la variable para validar con su tipo dict<T,U>
     (operando ("set-dict" "(" identificador "," expresion "," expresion ")") modificar-diccionario)
+
+    ;; Vectores (adendo 7). El literal es el de la guia: [10, 20, 30]
+    (operando ("[" (separated-list expresion ",") "]") vector-literal)
+    (operando ("make-vector" "(" expresion ")") crear-vector)
+    (operando ("vector?" "(" expresion ")") vector-predicado)
+    (operando ("ref-vector" "(" expresion "," expresion ")") referencia-vector)
+    ;; set-vector, append-vector e insert-val-vector reciben el nombre de la variable
+    ;; (como set-dict) para validar el valor con su tipo declarado vector<T>.
+    (operando ("set-vector" "(" identificador "," expresion "," expresion ")") modificar-vector)
+    (operando ("append-vector" "(" identificador "," expresion ")") agregar-vector)
+    (operando ("insert-val-vector" "(" identificador "," expresion "," expresion ")") insertar-vector)
+    ;; delete-val-vector solo quita un elemento (no necesita el tipo): recibe una expresion
+    (operando ("delete-val-vector" "(" expresion "," expresion ")") eliminar-vector)
 
     ;; Instancias SAT (FNC). FNC n ( (l or l ...) and (l or l ...) ... )
     ;; Los literales son los tokens numericos de la lexica: entero-positivo es una
