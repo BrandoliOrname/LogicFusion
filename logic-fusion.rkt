@@ -45,6 +45,13 @@
 ;;                | "ref-dict" "(" expresion "," expresion ")"
 ;;                | "set-dict" "(" identificador "," expresion "," expresion ")"
 ;;                | "keys" "(" expresion ")" | "values" "(" expresion ")"
+;;                | "[" { expresion "," } "]"
+;;                | "make-vector" "(" expresion ")" | "vector?" "(" expresion ")"
+;;                | "ref-vector" "(" expresion "," expresion ")"
+;;                | "set-vector" "(" identificador "," expresion "," expresion ")"
+;;                | "append-vector" "(" identificador "," expresion ")"
+;;                | "delete-val-vector" "(" expresion "," expresion ")"
+;;                | "insert-val-vector" "(" identificador "," expresion "," expresion ")"
 ;;                | "FNC" entero "(" clausula { "and" clausula } ")" | "solve" "(" expresion ")"
 ;;                | "while" "(" expresion ")" "{" expresion ";" { expresion ";" } "}"
 ;;                | "for" "(" expresion ";" expresion ";" expresion ")" "{" expresion ";" { expresion ";" } "}"
@@ -209,6 +216,19 @@
     (operando ("values" "(" expresion ")") valores-diccionario)
     ;; set-dict recibe el nombre de la variable para validar con su tipo dict<T,U>
     (operando ("set-dict" "(" identificador "," expresion "," expresion ")") modificar-diccionario)
+
+    ;; Vectores (adendo 7). El literal es el de la guia: [10, 20, 30]
+    (operando ("[" (separated-list expresion ",") "]") vector-literal)
+    (operando ("make-vector" "(" expresion ")") crear-vector)
+    (operando ("vector?" "(" expresion ")") vector-predicado)
+    (operando ("ref-vector" "(" expresion "," expresion ")") referencia-vector)
+    ;; set-vector, append-vector e insert-val-vector reciben el nombre de la variable
+    ;; (como set-dict) para validar el valor con su tipo declarado vector<T>.
+    (operando ("set-vector" "(" identificador "," expresion "," expresion ")") modificar-vector)
+    (operando ("append-vector" "(" identificador "," expresion ")") agregar-vector)
+    (operando ("insert-val-vector" "(" identificador "," expresion "," expresion ")") insertar-vector)
+    ;; delete-val-vector solo quita un elemento (no necesita el tipo): recibe una expresion
+    (operando ("delete-val-vector" "(" expresion "," expresion ")") eliminar-vector)
 
     ;; Instancias SAT (FNC). FNC n ( (l or l ...) and (l or l ...) ... )
     ;; Los literales son los tokens numericos de la lexica: entero-positivo es una
@@ -496,7 +516,9 @@
           (lista-tipo (t)
             (and (list? valor)
                  (todos-del-tipo? t valor)))
-          (vector-tipo (t) (vector? valor))
+          (vector-tipo (t)
+            (and (vector-lf? valor)
+                 (todos-del-tipo? t (elementos-vector->lista valor))))
           (proc-tipo () (procedimiento? valor))
           (sat-tipo () (instancia-sat? valor))
           ;; dict<T,U>: todas las claves de tipo T y todos los valores de tipo U
@@ -655,6 +677,33 @@
         (let* ((clave (evaluar-expresion exp-clave amb))
                (valor (evaluar-expresion exp-valor amb)))
           (aplicar-set-dict id amb clave valor)))
+
+      ;; Vectores: los elementos del literal se evaluan de izquierda a derecha
+      (vector-literal (elementos)
+        (construir-vector-lf (map (lambda (e) (evaluar-expresion e amb)) elementos)))
+      (crear-vector (exp-tamano)
+        (construir-vector-sin-inicializar (evaluar-expresion exp-tamano amb)))
+      (vector-predicado (exp) (vector-lf? (evaluar-expresion exp amb)))
+      (referencia-vector (exp-vec exp-pos)
+        (let* ((vec (exigir-vector 'ref-vector (evaluar-expresion exp-vec amb)))
+               (pos (evaluar-expresion exp-pos amb)))
+          (buscar-en-vector vec pos)))
+
+      ;; Los mutadores modifican el vector recibido y retornan ese mismo vector
+      (modificar-vector (id exp-pos exp-valor)
+        (let* ((pos (evaluar-expresion exp-pos amb))
+               (valor (evaluar-expresion exp-valor amb)))
+          (aplicar-set-vector id amb pos valor)))
+      (agregar-vector (id exp-valor)
+        (aplicar-append-vector id amb (evaluar-expresion exp-valor amb)))
+      (insertar-vector (id exp-pos exp-valor)
+        (let* ((pos (evaluar-expresion exp-pos amb))
+               (valor (evaluar-expresion exp-valor amb)))
+          (aplicar-insert-vector id amb pos valor)))
+      (eliminar-vector (exp-vec exp-pos)
+        (let* ((vec (exigir-vector 'delete-val-vector (evaluar-expresion exp-vec amb)))
+               (pos (evaluar-expresion exp-pos amb)))
+          (quitar-de-vector! vec pos)))
 
       (sat-resolver (exp)
         (resolver-sat (evaluar-expresion exp amb)))
@@ -855,8 +904,9 @@
 ; T x V -> V : Si el tipo declarado es float y el valor es un numero, lo
 ; convierte a decimal (float x = 20 guarda 20.0). Cualquier otro caso se
 ; retorna sin cambio: un float en un int NO se trunca, validar-tipo debe
-; rechazarlo con error de tipo. Se usa al crear (variable y constante) y al
-; asignar (set).
+; rechazarlo con error de tipo. Se usa al crear (variable y constante), 
+; al asignar (set) y al pasar argumentos a un procedimiento. Para vector<T> 
+; delega en coercionar-vector (int -> float y casillas de make-vector).
 (define coercionar-tipo
   (lambda (tipo-dato valor)
     (cases tipo tipo-dato
@@ -867,7 +917,10 @@
                 (exact->inexact valor)   ; int -> float automaticamente
                 valor))
           (else valor)))                 ; int, string, bool, void: sin cambio
-      (tipo-complejo (tc) valor))))      ; listas, vectores: sin cambio
+      (tipo-complejo (tc)
+        (cases tipo-compuesto tc
+          (vector-tipo (t) (coercionar-vector t valor))
+          (else valor))))))                ; listas, dicts, proc, sat: sin cambio
 
 ; longitud-de-cadena:
 ; Proposito:
@@ -956,7 +1009,7 @@
       ((boolean? valor) "bool")
       ((string? valor) "string")
       ((list? valor) "list")
-      ((vector? valor) "vector")
+      ((vector-lf? valor) "vector")
       ((procedimiento? valor) "proc")
       ((instancia-sat? valor) "sat")
       ((diccionario? valor) "dict")
@@ -1450,6 +1503,269 @@
                        (poner-en-diccionario! dic (car cs) (car vs))
                        (agregar (cdr cs) (cdr vs))))))))
         (agregar claves valores)))))
+
+
+;; ============================================================================
+;; VECTORES
+;; ============================================================================
+;; <PENDIENTE DESCRIPCION>
+
+(define-datatype vector-lf vector-lf?
+  (un-vector-lf (caja vector?)))   ; #(vector-de-elementos)
+
+; obtener-elementos:
+; Proposito:
+; Vec -> Vector : Retorna el vector de Racket con los elementos del vector.
+(define obtener-elementos
+  (lambda (vec)
+    (cases vector-lf vec
+      (un-vector-lf (caja) (vector-ref caja 0)))))
+
+; elementos-vector->lista:
+; Proposito:
+; Vec -> L(V) : Retorna los elementos del vector en una lista nueva (en orden).
+(define elementos-vector->lista
+  (lambda (vec)
+    (vector->list (obtener-elementos vec))))
+
+; tamano-vector:
+; Proposito:
+; Vec -> N : Retorna la cantidad de elementos del vector.
+(define tamano-vector
+  (lambda (vec)
+    (length (elementos-vector->lista vec))))
+
+; construir-vector-lf:
+; Proposito:
+; L(V) -> Vec : Crea un vector nuevo con los elementos dados (en orden).
+(define construir-vector-lf
+  (lambda (elementos)
+    (un-vector-lf (vector (list->vector elementos)))))
+
+; cambiar-elementos!:
+; Proposito:
+; Vec x L(V) -> Vec : Reemplaza en la caja los elementos del vector por los de la
+; lista (puede tener otro tamano) y retorna el mismo vector. Lo usan
+; append-vector, insert-val-vector y delete-val-vector.
+(define cambiar-elementos!
+  (lambda (vec elementos)
+    (cases vector-lf vec
+      (un-vector-lf (caja)
+        (begin
+          (vector-set! caja 0 (list->vector elementos))
+          vec)))))
+
+; exigir-vector:
+; Proposito:
+; Sym x V -> Vec : Retorna el valor si es un vector; si no, lanza un error con el
+; nombre de la primitiva (ref-vector, set-vector, append-vector, ...).
+(define exigir-vector
+  (lambda (primitiva valor)
+    (if (vector-lf? valor)
+        valor
+        (eopl:error primitiva "Se esperaba un vector, se recibio un ~a (~a)"
+                    (nombre-tipo-valor valor) (mostrar-valor valor)))))
+
+; exigir-posicion-vector:
+; Proposito:
+; Sym x V x N -> N : Retorna la posicion si es un int entre 0 y cantidad - 1; si
+; no, lanza un error. cantidad es cuantas posiciones son validas: el tamano del
+; vector para ref, set y delete, y el tamano + 1 para insert (se puede insertar
+; al final).
+(define exigir-posicion-vector
+  (lambda (primitiva pos cantidad)
+    (cond
+      ((not (entero? pos))
+       (eopl:error primitiva "La posicion debe ser un int, se recibio un ~a (~a)"
+                   (nombre-tipo-valor pos) (mostrar-valor pos)))
+      ((= cantidad 0)
+       (eopl:error primitiva "El vector esta vacio, la posicion ~a esta fuera de rango" pos))
+      ((or (< pos 0) (>= pos cantidad))
+       (eopl:error primitiva "La posicion ~a esta fuera de rango (posiciones validas: 0..~a)"
+                   pos (- cantidad 1)))
+      (else pos))))
+
+; insertar-en-lista:
+; Proposito:
+; L(V) x N x V -> L(V) : Retorna una lista nueva con el valor insertado en la
+; posicion pos (los elementos desde pos pasan una posicion a la derecha). pos
+; debe estar entre 0 y el largo de la lista.
+(define insertar-en-lista
+  (lambda (lista pos valor)
+    (if (= pos 0)
+        (cons valor lista)
+        (cons (car lista) (insertar-en-lista (cdr lista) (- pos 1) valor)))))
+
+; eliminar-de-lista:
+; Proposito:
+; L(V) x N -> L(V) : Retorna una lista nueva sin el elemento de la posicion pos
+; (los de su derecha pasan una posicion a la izquierda). pos debe ser una
+; posicion valida de la lista.
+(define eliminar-de-lista
+  (lambda (lista pos)
+    (if (= pos 0)
+        (cdr lista)
+        (cons (car lista) (eliminar-de-lista (cdr lista) (- pos 1))))))
+
+; casilla-vacia:
+; make-vector(n) no conoce el tipo T del vector que se va a declarar
+; (vector<int> v = make-vector(3);), asi que crea sus n casillas con este valor.
+; Cuando el vector se liga a una variable o parametro de tipo vector<T>,
+; coercionar-vector reemplaza cada casilla vacia por el valor por defecto de T.
+(define casilla-vacia 'sin-inicializar)
+
+; casilla-vacia?:
+; Proposito:
+; V -> B : Retorna #t si el valor es una casilla sin inicializar.
+(define casilla-vacia?
+  (lambda (valor)
+    (eqv? valor casilla-vacia)))
+
+; valor-por-defecto:
+; Proposito:
+; TP -> V : Retorna el valor con que se inicializan las casillas de un vector<T>
+; creado con make-vector: 0 para int, 0.0 para float, "" para string, False para
+; bool y 0 para void.
+(define valor-por-defecto
+  (lambda (tp)
+    (cases tipo-primitivo tp
+      (entero-tipo () 0)
+      (decimal-tipo () 0.0)
+      (cadena-tipo () "")
+      (booleano-tipo () #f)
+      (void-tipo () 0))))
+
+; coercionar-elemento:
+; Proposito:
+; TP x V -> V : Retorna el valor por defecto de T si la casilla esta vacia; si no,
+; coerciona el elemento al tipo T (un int en un vector<float> pasa a float).
+(define coercionar-elemento
+  (lambda (tipo-prim elemento)
+    (if (casilla-vacia? elemento)
+        (valor-por-defecto tipo-prim)
+        (coercionar-tipo (tipo-simple tipo-prim) elemento))))
+
+; coercionar-vector:
+; Proposito:
+; TP x V -> V : Si el valor es un vector, coerciona cada elemento con
+; coercionar-elemento. Si ningun elemento cambia retorna el mismo vector (asi dos
+; variables pueden compartirlo); si alguno cambia retorna un vector nuevo y no
+; toca el original, porque el original puede estar ligado a una variable de otro
+; tipo (vector<int> a = [1, 2]; vector<float> b = a;). Si el valor no es un
+; vector lo retorna sin cambio: validar-tipo se encarga de rechazarlo.
+(define coercionar-vector
+  (lambda (tipo-prim valor)
+    (if (vector-lf? valor)
+        (let* ((elementos (elementos-vector->lista valor))
+               (convertidos (map (lambda (e) (coercionar-elemento tipo-prim e))
+                                 elementos)))
+          (if (equal? elementos convertidos)
+              valor
+              (construir-vector-lf convertidos)))
+        valor)))
+
+; construir-vector-sin-inicializar:
+; Proposito:
+; V -> Vec : Procedimiento de make-vector(n). Retorna un vector con n casillas
+; vacias (casilla-vacia); coercionar-vector las llena cuando se conoce el tipo
+; T del vector. Lanza un error si n no es un int mayor o igual a 0.
+(define construir-vector-sin-inicializar
+  (lambda (tamano)
+    (if (and (entero? tamano) (>= tamano 0))
+        (un-vector-lf (vector (make-vector tamano casilla-vacia)))
+        (eopl:error 'make-vector
+                    "El tamano debe ser un int mayor o igual a 0, se recibio: ~a"
+                    (mostrar-valor tamano)))))
+
+; buscar-en-vector:
+; Proposito:
+; Vec x V -> V : Retorna el elemento de la posicion pos (desde 0). Lanza un error
+; si la posicion no es un int valido o si la casilla nunca se inicializo (un
+; make-vector que no se ligo a una variable o parametro de tipo vector<T>).
+(define buscar-en-vector
+  (lambda (vec pos)
+    (begin
+      (exigir-posicion-vector 'ref-vector pos (tamano-vector vec))
+      (let ((elemento (vector-ref (obtener-elementos vec) pos)))
+        (if (casilla-vacia? elemento)
+            (eopl:error 'ref-vector
+                        "La posicion ~a no esta inicializada: guarda el vector en una variable vector<T>, por ejemplo vector<int> v = make-vector(3);"
+                        pos)
+            elemento)))))
+
+; validar-elemento-vector:
+; Proposito:
+; Sym x Sym x T x V -> V : Si el tipo declarado de la variable id es vector<T>,
+; coerciona el valor a T (un int pasa a float en un vector<float>) y verifica que
+; sea de tipo T; retorna el valor ya coercionado o lanza un error con el nombre
+; de la primitiva. Con cualquier otro tipo declarado (por ejemplo void) no valida
+; y retorna el valor. Es la hermana de validar-par-diccionario.
+(define validar-elemento-vector
+  (lambda (primitiva id tipo-variable valor)
+    (cases tipo tipo-variable
+      (tipo-complejo (tc)
+        (cases tipo-compuesto tc
+          (vector-tipo (tipo-elem)
+            (let ((convertido (coercionar-tipo (tipo-simple tipo-elem) valor)))
+              (if (validar-tipo (tipo-simple tipo-elem) convertido)
+                  convertido
+                  (eopl:error primitiva "Los elementos de ~a son de tipo ~a, se recibio ~a"
+                              id (nombre-tipo-primitivo tipo-elem) (mostrar-valor valor)))))
+          (else valor)))
+      (else valor))))
+
+; aplicar-set-vector:
+; Proposito:
+; Sym x Amb x V x V -> Vec : Busca la variable id (como set-dict, con
+; buscar-ligadura-para-modificar) para obtener el vector y su tipo declarado.
+; Valida el valor con validar-elemento-vector y la posicion (0..n-1), y cambia el
+; elemento con vector-set! sobre el vector de elementos. Retorna el mismo vector.
+(define aplicar-set-vector
+  (lambda (id amb pos valor)
+    (let* ((ligadura (buscar-ligadura-para-modificar amb id))
+           (vec (exigir-vector 'set-vector (deref (car ligadura))))
+           (elemento (validar-elemento-vector 'set-vector id (cadr ligadura) valor)))
+      (begin
+        (exigir-posicion-vector 'set-vector pos (tamano-vector vec))
+        (vector-set! (obtener-elementos vec) pos elemento)
+        vec))))
+
+; aplicar-append-vector:
+; Proposito:
+; Sym x Amb x V -> Vec : Agrega el valor al final del vector de la variable id,
+; validandolo con el tipo declarado vector<T>. Retorna el mismo vector.
+(define aplicar-append-vector
+  (lambda (id amb valor)
+    (let* ((ligadura (buscar-ligadura-para-modificar amb id))
+           (vec (exigir-vector 'append-vector (deref (car ligadura))))
+           (elemento (validar-elemento-vector 'append-vector id (cadr ligadura) valor)))
+      (cambiar-elementos! vec (append (elementos-vector->lista vec) (list elemento))))))
+
+; aplicar-insert-vector:
+; Proposito:
+; Sym x Amb x V x V -> Vec : Inserta el valor en la posicion pos (0..n; n es al
+; final) del vector de la variable id, validandolo con el tipo declarado
+; vector<T>. Los elementos desde pos pasan una posicion a la derecha. Retorna el
+; mismo vector.
+(define aplicar-insert-vector
+  (lambda (id amb pos valor)
+    (let* ((ligadura (buscar-ligadura-para-modificar amb id))
+           (vec (exigir-vector 'insert-val-vector (deref (car ligadura))))
+           (elemento (validar-elemento-vector 'insert-val-vector id (cadr ligadura) valor)))
+      (begin
+        (exigir-posicion-vector 'insert-val-vector pos (+ (tamano-vector vec) 1))
+        (cambiar-elementos! vec (insertar-en-lista (elementos-vector->lista vec) pos elemento))))))
+
+; quitar-de-vector!:
+; Proposito:
+; Vec x V -> Vec : Elimina el elemento de la posicion pos (0..n-1); los elementos
+; a su derecha pasan una posicion a la izquierda. No necesita el tipo porque no
+; agrega valores. Retorna el mismo vector.
+(define quitar-de-vector!
+  (lambda (vec pos)
+    (begin
+      (exigir-posicion-vector 'delete-val-vector pos (tamano-vector vec))
+      (cambiar-elementos! vec (eliminar-de-lista (elementos-vector->lista vec) pos)))))
 
 ;; ============================================================================
 ;; INSTANCIAS SAT
