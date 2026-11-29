@@ -46,6 +46,7 @@
 ;;                | "set-dict" "(" identificador "," expresion "," expresion ")"
 ;;                | "keys" "(" expresion ")" | "values" "(" expresion ")"
 ;;                | "FNC" entero "(" clausula { "and" clausula } ")" | "solve" "(" expresion ")"
+;;                | "while" "(" expresion ")" "{" expresion ";" { expresion ";" } "}"
 ;;                | "BLOCK" "{" expresion ";" { expresion ";" } "}"
 ;;                | "LOCALS" "{" definicion { definicion } "}"
 ;;                  "{" expresion ";" { expresion ";" } "}"
@@ -217,6 +218,8 @@
     (literal-sat (entero-negativo) literal-negativo)
     ;; solve(e): resuelve una instancia SAT por busqueda exhaustiva
     (operando ("solve" "(" expresion ")") sat-resolver)
+
+    (operando ("while" "(" expresion ")" "{" expresion ";" (arbno expresion ";") "}") ciclo-while)
 
     ;; Expresion de asignacion (modificar/actualizar variables)
     (expresion ("set" identificador "->" expresion) asignar-expresion)
@@ -568,6 +571,8 @@
       (operando-switch (exp-evaluada casos cuerpos cuerpo-default)
         (evaluar-switch (evaluar-expresion exp-evaluada amb)
                         casos cuerpos cuerpo-default amb))
+      (ciclo-while (condicion primera restantes)
+        (ejecutar-while condicion primera restantes amb))
       (bloque-expresion (primera restantes)
         (evaluar-cuerpo-secuencia primera restantes amb))
       (locales-expresion (primera-def otras-defs primera-exp otras-exps)
@@ -1538,6 +1543,14 @@
                (valor (list-ref asignacion (- (abs literal) 1))))
           (or (if (< literal 0) (not valor) valor)
               (satisface-clausula? (cdr literales) asignacion))))))
+
+;; ============================================================================
+;; False si no hay iteraciones; en otro caso, el ultimo valor del cuerpo.
+(define ejecutar-while
+  (lambda (condicion primera restantes amb)
+    (let repetir ((ultimo #f))
+      (if (valor-verdad? (evaluar-expresion condicion amb))
+          (repetir (evaluar-cuerpo-secuencia primera restantes amb)) ultimo))))
 
 ;; ============================================================================
 ;; FUNCIONES AUXILIARES
