@@ -32,68 +32,27 @@ Por ejemplo, puede escribir un programa que retorne una lista con los 10 element
 ### Respuesta
 
 ``` logic-fusion
-% Numero
 GLOBALS {
-	int numero = 10;
+    int numero           = 10;
+    float decimal        = 5.25;
+    string nombre        = "LogicFusion";
+    list<int> listaVacia = empty;
+    bool activo          = True;
+    proc cuadrado        = lambda (int x) { return x * x; };
+    list<int> numeros    = (1, 2, 3);
+    dict<string, int> edades = {"Juan": 25, "Ana": 30};
 }
 PROGRAM {
-	proc main = lambda () { return numero; };
+    proc main = lambda () {
+        return LOCALS {
+            int cuadradoDe4 = cuadrado(4);
+        } {
+            (numero, decimal, nombre, listaVacia, activo,
+             cuadradoDe4, numeros, ref-dict(edades, "Juan"));
+        };
+    };
 }
-10
-
-% Flotante
-GLOBALS {
-	float decimal = 5.25;
-}
-PROGRAM {
-	proc main = lambda () { return decimal; };
-}
-5.25
-
-% Lista vacia
-GLOBALS {
-	list<int> listVacia = (empty);
-}
-PROGRAM {
-	proc main = lambda () { return listVacia; };
-}
-()
-
-% Booelano
-GLOBALS {
-	bool activo = True;
-}
-PROGRAM {
-	proc main = lambda () { return activo; };
-}
-#t
-
-% Procedimiento
-GLOBALS {
-	proc cuadrado = lambda (int x) { return x * x; };
-}
-PROGRAM {
-	proc main = lambda () { return cuadrado(4); };
-}
-16
-
-% Listas
-GLOBALS {
-	list<int> numeros = (1,2,3);
-}
-PROGRAM {
-	proc main = lambda () { return numeros; };
-}
-(1 2 3)
-
-% Diccionarios
-GLOBALS {
-	dict<string, int> edades = {"Juan": 25, "Ana": 30};
-}
-PROGRAM {
-	proc main = lambda () { return ref-dict(edades, "Ana"); };
-}
-30
+(10 5.25 "LogicFusion" () #t 16 (1 2 3) 25)
 
 % Vectores 
 Falta por implementar
@@ -183,8 +142,8 @@ Falta el caso de %
 ```logic-fusion
 % Enteros
 GLOBALS {
-	int a = 10;
-	int b = 20;
+	int a = 20;
+	int b = 10;
 	int sumar = a + b;
 	int restar = a ~ b;
 	int multiplicar = a * b;
@@ -193,10 +152,10 @@ GLOBALS {
 }
 PROGRAM {
 	proc main = lambda () {
-		return (sumar, restar, multiplicar, dividir);
+		return (sumar, restar, multiplicar, dividir, modulo);
 	};
 }
-(30 -10 200 0)
+(30 10 200 2 0)
 
 % Flotantes
 GLOBALS {
@@ -210,10 +169,10 @@ GLOBALS {
 }
 PROGRAM {
 	proc main = lambda () {
-		return (sumar, restar, multiplicar, dividir);
+		return (sumar, restar, multiplicar, dividir, modulo);
 	};
 }
-(3.0 2.0 1.25 5.0)
+(13.5 7.5 31.5 3.5 1.5)
 ```
 
 # ==🟢Pregunta No. 6==
@@ -228,42 +187,26 @@ Debe escribir un solo programa en su lenguaje de programación donde se evidenci
 Nos falta operadores como AND y OR y NOT
 
 ```logic-fusion
-% Numeros
 GLOBALS {
-	int a = 10;
-	int b = 15;
-	int c = 15;
-	bool mayor = a > b; % False
-	bool menor = b < a; % False
-	bool mayor-igual = b >= a; % True
-	bool menor-igual = a <= b; % True
-	bool igual = b == c; % True
-	bool desigual = a != b; % True
+    int a = 10;
+    int b = 15;
+    bool mayor     = a > b;
+    bool menor     = a < b;
+    bool mayor-ig  = b >= a;
+    bool menor-ig  = a <= b;
+    bool igual     = b == b;
+    bool desigual  = a != b;
+    bool conjuncion = mayor-ig and igual;
+    bool disyuncion = mayor or menor-ig;
+    bool negacion   = neg(mayor);
 }
 PROGRAM {
-	proc main = lambda () {
-		return (mayor, menor, mayor-igual, menor-igual, igual, desigual);
-	};
+    proc main = lambda () {
+        return (mayor, menor, mayor-ig, menor-ig, igual, desigual,
+                conjuncion, disyuncion, negacion);
+    };
 }
-(#f #f #t #t #t #t)
-
-% Booleanos
-GLOBALS {
-	int a = 10;
-	int b = 80;
-	int mayor0 = if (a > 0) {10} else {20};
-	string intervalo = if (a > 0) {
-	    if (b < 90) { "cumple" } else { "no cumple" }
-			} else { "no cumple" };
-	bool estudiante = neg(True);
-	list<void> resultado = (mayor0, intervalo, estudiante);
-}
-PROGRAM {
-	proc main = lambda () { 
-		return resultado;
-	};
-}
-(10 "cumple" #f)
+(#f #t #t #t #t #t #t #t #t)
 ```
 
 # ==🟢Pregunta No. 7==
@@ -357,7 +300,7 @@ PROGRAM {
 (1 4 9 16)
 ```
 
-# ==🔴Pregunta No. 10==
+# ==🟢Pregunta No. 10==
 
 Mediante 2 ejemplos muestre que su **interpretador** tiene la capacidad de utilizar ciclos de repetición. Para esto, escriba dos programas independientes en su lenguaje de programación (uno con **while** y otro con **for**) que:
 
@@ -370,13 +313,47 @@ b) contenga un ciclo de repetición **"while"** que itere de 1 a 5 e invoque al 
 ### Respuesta 
 
 ``` logic-fusion
-GLOBALS {}
-PROGRAM {
-	proc main = lambda () { return ...; };
+$ a.
+GLOBALS {
+    proc esPar = lambda (int n) {
+        return n % 2 == 0;
+    };
 }
+PROGRAM {
+    proc main = lambda () {
+        return LOCALS {
+            int i = 1;
+            list<bool> resultados = empty;
+        } {
+            while (i <= 5) {
+                set resultados -> make-list(esPar(i), resultados);
+                set i -> i + 1;
+            };
+            resultados;
+        };
+    };
+}
+(#f #t #f #t #f)
+
+$ b.
+GLOBALS { }
+PROGRAM {
+    proc main = lambda () {
+        return LOCALS {
+            int i = 1;
+            list<float> reciprocos = empty;
+        } {
+            for (i; i <= 5; set i -> i + 1) {
+                set reciprocos -> append(reciprocos, make-list(1.0 / i, empty));
+            };
+            reciprocos;
+        };
+    };
+}
+(1.0 0.5 0.3333333333333333 0.25 0.2)
 ```
 
-# ==🔴Pregunta No. 11==
+# ==🟢Pregunta No. 11==
 
 Muestre mediante programas que su **interpretador**  tiene la capacidad de manejar tipos, para esto deberá proveer varios programas:
 
@@ -397,18 +374,54 @@ Usted podrá sumar el 100% de los puntos si incluye los cinco programas o si la 
 Revisar la funcion **condicional?** para tratar estos casos, aun no hay verificación por cada elemento de un tipo compuesto
 
 ``` logic-fusion
-% Programa 1
+$ Programa 1 int != bool
 GLOBALS {
-	int numero = 10;
-	string estudiante = "True";
+    int numero    = 10;
+    bool bandera  = True;
 }
 PROGRAM {
-	proc main = lambda () { return numero != estudiante; };
+    proc main = lambda () { return numero != bandera; };
 }
-evaluar-primitiva-binaria: La comparacion != solo acepta int, float o bool del mismo tipo; se recibio un int (10) y un string ("True").
+. . evaluar-primitiva-binaria: La comparacion != no se puede aplicar entre un int (10) y un bool (True). Las comparaciones no se encadenan: 1 < 2 < 3 se evalua como (1 < 2) < 3, es decir True < 3. Usa una sola comparacion por expresion.
 
-% Programa 2
-...
+$ Programa 2 string != float
+GLOBALS {
+	float numero = 10.5;
+	string saludar = "Hola";
+}
+PROGRAM {
+	proc main = lambda () { return numero != saludar; };
+}
+evaluar-primitiva-binaria: La comparacion != solo acepta int, float o bool del mismo tipo; se recibio un float (10.5) y un string ("Hola").
+
+$ Programa 3 list != dict
+GLOBALS {
+	list<int> lista = (1,2,3);
+	dict<string, int> diccionario = {"Junior" : 123456789};
+}
+PROGRAM {
+	proc main = lambda () { return lista != diccionario; };
+}
+evaluar-primitiva-binaria: La comparacion != solo acepta int, float o bool del mismo tipo; se recibio un list ((1 2 3)) y un dict (#(struct:un-diccionario #((Junior) #(123456789)))).
+
+$ Programa 4 - Validacio de tipos de elementos internos de una estructura de datos
+GLOBALS {
+	list<int> numeros = (1,2,3.5,"Hola");
+}
+PROGRAM {
+	proc main = lambda () { return numeros; };
+}
+evaluar-definicion: La variable numeros es de tipo #(struct:tipo-complejo #(struct:lista-tipo #(struct:entero-tipo))) y recibio (1 2 3.5 "Hola")
+
+$ Programa 5
+GLOBALS {
+	list<void> numeros = (1,2,3.5,"Hola");
+	void estado = True;
+}
+PROGRAM {
+	proc main = lambda () { return (numeros, estado); };
+}
+((1 2 3.5 "Hola") #t)
 
 ```
 
@@ -435,7 +448,7 @@ PROGRAM {
 	proc main = lambda () { return ...; };
 }
 ```
-# ==🔴Pregunta No. 13==
+# ==🟢Pregunta No. 13==
 
 
 Mediante 1 programa muestre que su **interpretador** tiene la capacidad de dar soporte a instancias SAT. El programa debe contener dos variables con la representación de los siguientes problemas:
@@ -450,8 +463,16 @@ El programa podrá retornar ya sea una lista o un vector o imprimir los valores 
 ### Respuesta 
 
 ``` logic-fusion
-GLOBALS {}
+GLOBALS { }
 PROGRAM {
-	proc main = lambda () { return ...; };
+    proc main = lambda () {
+        return LOCALS {
+            sat a = FNC 1 ((1 or 1 or 1) and (-1 or -1 or -1));
+            sat b = FNC 2 ((1 or 2) and (-1 or -2));
+        } {
+            (solve(a), solve(b));
+        };
+    };
 }
+((insatisfactible ()) (satisfactible (#f #t)))
 ```
