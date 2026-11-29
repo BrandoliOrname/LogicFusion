@@ -1471,6 +1471,109 @@
                        (agregar (cdr cs) (cdr vs))))))))
         (agregar claves valores)))))
 
+
+;; ============================================================================
+;; VECTORES
+;; ============================================================================
+;; <PENDIENTE DESCRIPCION>
+
+(define-datatype vector-lf vector-lf?
+  (un-vector-lf (caja vector?)))   ; #(vector-de-elementos)
+
+; obtener-elementos:
+; Proposito:
+; Vec -> Vector : Retorna el vector de Racket con los elementos del vector.
+(define obtener-elementos
+  (lambda (vec)
+    (cases vector-lf vec
+      (un-vector-lf (caja) (vector-ref caja 0)))))
+
+; elementos-vector->lista:
+; Proposito:
+; Vec -> L(V) : Retorna los elementos del vector en una lista nueva (en orden).
+(define elementos-vector->lista
+  (lambda (vec)
+    (vector->list (obtener-elementos vec))))
+
+; tamano-vector:
+; Proposito:
+; Vec -> N : Retorna la cantidad de elementos del vector.
+(define tamano-vector
+  (lambda (vec)
+    (length (elementos-vector->lista vec))))
+
+; construir-vector-lf:
+; Proposito:
+; L(V) -> Vec : Crea un vector nuevo con los elementos dados (en orden).
+(define construir-vector-lf
+  (lambda (elementos)
+    (un-vector-lf (vector (list->vector elementos)))))
+
+; cambiar-elementos!:
+; Proposito:
+; Vec x L(V) -> Vec : Reemplaza en la caja los elementos del vector por los de la
+; lista (puede tener otro tamano) y retorna el mismo vector. Lo usan
+; append-vector, insert-val-vector y delete-val-vector.
+(define cambiar-elementos!
+  (lambda (vec elementos)
+    (cases vector-lf vec
+      (un-vector-lf (caja)
+        (begin
+          (vector-set! caja 0 (list->vector elementos))
+          vec)))))
+
+; exigir-vector:
+; Proposito:
+; Sym x V -> Vec : Retorna el valor si es un vector; si no, lanza un error con el
+; nombre de la primitiva (ref-vector, set-vector, append-vector, ...).
+(define exigir-vector
+  (lambda (primitiva valor)
+    (if (vector-lf? valor)
+        valor
+        (eopl:error primitiva "Se esperaba un vector, se recibio un ~a (~a)"
+                    (nombre-tipo-valor valor) (mostrar-valor valor)))))
+
+; exigir-posicion-vector:
+; Proposito:
+; Sym x V x N -> N : Retorna la posicion si es un int entre 0 y cantidad - 1; si
+; no, lanza un error. cantidad es cuantas posiciones son validas: el tamano del
+; vector para ref, set y delete, y el tamano + 1 para insert (se puede insertar
+; al final).
+(define exigir-posicion-vector
+  (lambda (primitiva pos cantidad)
+    (cond
+      ((not (entero? pos))
+       (eopl:error primitiva "La posicion debe ser un int, se recibio un ~a (~a)"
+                   (nombre-tipo-valor pos) (mostrar-valor pos)))
+      ((= cantidad 0)
+       (eopl:error primitiva "El vector esta vacio, la posicion ~a esta fuera de rango" pos))
+      ((or (< pos 0) (>= pos cantidad))
+       (eopl:error primitiva "La posicion ~a esta fuera de rango (posiciones validas: 0..~a)"
+                   pos (- cantidad 1)))
+      (else pos))))
+
+; insertar-en-lista:
+; Proposito:
+; L(V) x N x V -> L(V) : Retorna una lista nueva con el valor insertado en la
+; posicion pos (los elementos desde pos pasan una posicion a la derecha). pos
+; debe estar entre 0 y el largo de la lista.
+(define insertar-en-lista
+  (lambda (lista pos valor)
+    (if (= pos 0)
+        (cons valor lista)
+        (cons (car lista) (insertar-en-lista (cdr lista) (- pos 1) valor)))))
+
+; eliminar-de-lista:
+; Proposito:
+; L(V) x N -> L(V) : Retorna una lista nueva sin el elemento de la posicion pos
+; (los de su derecha pasan una posicion a la izquierda). pos debe ser una
+; posicion valida de la lista.
+(define eliminar-de-lista
+  (lambda (lista pos)
+    (if (= pos 0)
+        (cdr lista)
+        (cons (car lista) (eliminar-de-lista (cdr lista) (- pos 1))))))
+
 ;; ============================================================================
 ;; INSTANCIAS SAT
 ;; ============================================================================
