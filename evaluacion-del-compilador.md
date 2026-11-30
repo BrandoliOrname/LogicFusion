@@ -4,6 +4,7 @@
 % Integrantes - codigo
 
 Jorge Luis Junior Lasprilla Prada - 2420662
+Daniel Andres Micolta Gongora - 2422033
 
 % Link del repositorio de GitHub
 https://github.com/BrandoliOrname/LogicFusion
