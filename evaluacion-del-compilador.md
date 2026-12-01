@@ -5,6 +5,8 @@
 
 Jorge Luis Junior Lasprilla Prada - 2420662
 Daniel Andres Micolta Gongora - 2422033
+David Alejandro Garcia Grueso - 2438175
+Brandon Alexis Franco Flor - 2435998
 
 % Link del repositorio de GitHub
 https://github.com/BrandoliOrname/LogicFusion
@@ -51,8 +53,10 @@ PROGRAM {
             int cuadradoDe4 = cuadrado(4);
         } {
             (numero, decimal, nombre, listaVacia, activo,
-             cuadradoDe4, numeros, ref-vector(numeros-v, 2), ref-dict(edades, 
-             "Juan"), solve(formula));
+             cuadradoDe4, numeros,
+             ref-vector(numeros-v, 2),
+             ref-dict(edades, "Juan"),
+             solve(formula));
         };
     };
 }
@@ -96,7 +100,7 @@ Muestre mediante dos ejemplos que su **interpretador** es capaz de crear variab
 ### Respuesta
 
 ```logic-fusion
-% Crear constante e imprime el valor
+$ Crear constante e imprime el valor
 GLOBALS {
 	const int documento = 12345678;
 }
@@ -105,7 +109,7 @@ PROGRAM {
 }
 12345678
 
-% Crear constante y cambia el valor
+$ Crear constante y cambia el valor
 GLOBALS {
 	const int salario = 1750000;
 }
@@ -135,42 +139,21 @@ Debe escribir un solo programa en su lenguaje de programación donde se evidenci
 
 ### Respuesta
 
-Falta el caso de %
-
 ```logic-fusion
-% Enteros
+$ Primera lista: primitivas con enteros. Segunda lista: con flotantes.
 GLOBALS {
-	int a = 20;
-	int b = 10;
-	int sumar = a + b;
-	int restar = a ~ b;
-	int multiplicar = a * b;
-	int dividir = a / b;
-	int modulo = a % b;
+    int a = 17;
+    int b = 5;
+    float x = 10.5;
+    float y = 4.0;
 }
 PROGRAM {
-	proc main = lambda () {
-		return (sumar, restar, multiplicar, dividir, modulo);
-	};
+    proc main = lambda () {
+        return ((a + b, a ~ b, a * b, a / b, a % b),
+                (x + y, x ~ y, x * y, x / y, x % y));
+    };
 }
-(30 10 200 2 0)
-
-% Flotantes
-GLOBALS {
-	float a = 10.5;
-	float b = 3.0;
-	float sumar = a + b;
-	float restar = a ~ b;
-	float multiplicar = a * b;
-	float dividir = a / b;
-	float modulo = a % b;
-}
-PROGRAM {
-	proc main = lambda () {
-		return (sumar, restar, multiplicar, dividir, modulo);
-	};
-}
-(13.5 7.5 31.5 3.5 1.5)
+((22 12 85 3 2) (14.5 6.5 42.0 2.625 2.5))
 ```
 
 # ==🟢Pregunta No. 6==
@@ -182,29 +165,22 @@ Debe escribir un solo programa en su lenguaje de programación donde se evidenci
 
 ### Respuesta
 
-Nos falta operadores como AND y OR y NOT
-
 ```logic-fusion
+$ Comparaciones con int, comparaciones con float y operadores logicos (neg es not)
 GLOBALS {
     int a = 10;
     int b = 15;
-    bool mayor     = a > b;
-    bool menor     = a < b;
-    bool mayor-ig  = b >= a;
-    bool menor-ig  = a <= b;
-    bool igual     = b == b;
-    bool desigual  = a != b;
-    bool conjuncion = mayor-ig and igual;
-    bool disyuncion = mayor or menor-ig;
-    bool negacion   = neg(mayor);
+    float x = 2.5;
+    float y = 7.0;
 }
 PROGRAM {
     proc main = lambda () {
-        return (mayor, menor, mayor-ig, menor-ig, igual, desigual,
-                conjuncion, disyuncion, negacion);
+        return ((a < b, a > b, a <= b, a >= b, a == b, a != b),
+                (x < y, x > y, x <= y, x >= y, x == y, x != y),
+                (True and False, True or False, neg(True)));
     };
 }
-(#f #t #t #t #t #t #t #t #t)
+((#t #f #t #f #f #t) (#t #f #t #f #f #t) (#f #t #f))
 ```
 
 # ==🟢Pregunta No. 7==
@@ -253,11 +229,11 @@ GLOBALS {
   };
   
   $ Recorre la lista y llena el vector con el factorial de cada elemento
-  proc llenar-factoriales = lambda (list<int> lst, vector<int> vec, int pos) {
+  proc llenar-factoriales = lambda (list<int> lst, vector<int> vec) {
     return if (neg(empty?(lst))) {
       BLOCK {
         append-vector(vec, factorial(head(lst)));
-        llenar-factoriales(tail(lst), vec, pos + 1);
+        llenar-factoriales(tail(lst), vec);
       }
     } else {
       vec
@@ -270,7 +246,7 @@ GLOBALS {
       vector<int> vFactoriales = make-vector(0);
       dict<string, void> resultado = create-dict();
     } {
-      llenar-factoriales(L, vFactoriales, 0);
+      llenar-factoriales(L, vFactoriales);
       set-dict(resultado, "valores", L);
       set-dict(resultado, "factoriales", vFactoriales);
       resultado;
@@ -298,18 +274,19 @@ Elabore la función "map" en su lenguaje de programación. La función "map" rec
 
 ``` logic-fusion
 GLOBALS {
-    proc map-int = lambda (proc predicado, list<int> lista) {
-        return if (empty?(lista)) {
+    $ map recibe la lista L y la funcion unaria F
+    proc map = lambda (list<int> L, proc F) {
+        return if (empty?(L)) {
             empty
         } else {
-            make-list(predicado(head(lista)), map-int(predicado, tail(lista)))
+            make-list(F(head(L)), map(tail(L), F))
         };
     };
 }
 PROGRAM {
     proc cuadrado = lambda (int x) { return x * x; };
     proc main = lambda () {
-        return map-int(cuadrado, (1, 2, 3, 4));
+        return map((1, 2, 3, 4), cuadrado);
     };
 }
 (1 4 9 16)
@@ -328,9 +305,34 @@ b) contenga un ciclo de repetición **"while"** que itere de 1 a 5 e invoque al 
 ### Respuesta 
 
 ``` logic-fusion
-$ a.
+$ a. for: recorre la lista original y en cada iteracion imprime
+$    la lista original y la lista de reciprocos construida hasta ese momento
+GLOBALS { }
+PROGRAM {
+    proc main = lambda () {
+        return LOCALS {
+            list<int> original = (1, 2, 3, 4, 5);
+            list<float> reciprocos = empty;
+            int i = 0;
+        } {
+            for (set i -> 0; i < length(original); set i -> i + 1) {
+                set reciprocos -> append(reciprocos, (1.0 / ref-list(original, i),));
+                print((original, reciprocos));
+            };
+            reciprocos;
+        };
+    };
+}
+((1 2 3 4 5) (1.0))
+((1 2 3 4 5) (1.0 0.5))
+((1 2 3 4 5) (1.0 0.5 0.3333333333333333))
+((1 2 3 4 5) (1.0 0.5 0.3333333333333333 0.25))
+((1 2 3 4 5) (1.0 0.5 0.3333333333333333 0.25 0.2))
+(1.0 0.5 0.3333333333333333 0.25 0.2)
+
+$ b. while: itera de 1 a 5 e invoca esPar? con la variable del ciclo
 GLOBALS {
-    proc esPar = lambda (int n) {
+    proc esPar? = lambda (int n) {
         return n % 2 == 0;
     };
 }
@@ -341,7 +343,7 @@ PROGRAM {
             list<bool> resultados = empty;
         } {
             while (i <= 5) {
-                set resultados -> make-list(esPar(i), resultados);
+                set resultados -> append(resultados, (esPar?(i),));
                 set i -> i + 1;
             };
             resultados;
@@ -349,23 +351,6 @@ PROGRAM {
     };
 }
 (#f #t #f #t #f)
-
-$ b.
-GLOBALS { }
-PROGRAM {
-    proc main = lambda () {
-        return LOCALS {
-            int i = 1;
-            list<float> reciprocos = empty;
-        } {
-            for (i; i <= 5; set i -> i + 1) {
-                set reciprocos -> append(reciprocos, make-list(1.0 / i, empty));
-            };
-            reciprocos;
-        };
-    };
-}
-(1.0 0.5 0.3333333333333333 0.25 0.2)
 ```
 
 # ==🟢Pregunta No. 11==
@@ -386,61 +371,66 @@ Usted podrá sumar el 100% de los puntos si incluye los cinco programas o si la 
 
 ### Respuesta 
 
-Revisar la funcion **condicional?** para tratar estos casos, aun no hay verificación por cada elemento de un tipo compuesto
-
 ``` logic-fusion
-$ Programa 1 int != bool
+$ Programa 1 int != bool: error al crear la variable
 GLOBALS {
-    int numero    = 10;
-    bool bandera  = True;
+    int numero = True;
 }
 PROGRAM {
-    proc main = lambda () { return numero != bandera; };
+    proc main = lambda () { return numero; };
 }
-. . evaluar-primitiva-binaria: La comparacion != no se puede aplicar entre un int (10) y un bool (True). Las comparaciones no se encadenan: 1 < 2 < 3 se evalua como (1 < 2) < 3, es decir True < 3. Usa una sola comparacion por expresion.
+evaluar-definicion: La variable numero es de tipo #(struct:tipo-simple #(struct:entero-tipo)) y recibio #t
 
-$ Programa 2 string != float
+$ Programa 2 string != float: error al asignar con set
 GLOBALS {
-	float numero = 10.5;
-	string saludar = "Hola";
+    float precio = 10.5;
 }
 PROGRAM {
-	proc main = lambda () { return numero != saludar; };
+    proc main = lambda () {
+        return BLOCK {
+            set precio -> "diez";
+            precio;
+        };
+    };
 }
-evaluar-primitiva-binaria: La comparacion != solo acepta int, float o bool del mismo tipo; se recibio un float (10.5) y un string ("Hola").
+aplicar-asignacion: La variable precio es de tipo #(struct:tipo-simple #(struct:decimal-tipo)) y no se puede cambiar a "diez"
 
-$ Programa 3 list != dict
+$ Programa 3 list != vector: error al crear la variable
 GLOBALS {
-	list<int> lista = (1,2,3);
-	dict<string, int> diccionario = {"Junior" : 123456789};
+    list<int> numeros = [1, 2, 3];
 }
 PROGRAM {
-	proc main = lambda () { return lista != diccionario; };
+    proc main = lambda () { return numeros; };
 }
-evaluar-primitiva-binaria: La comparacion != solo acepta int, float o bool del mismo tipo; se recibio un list ((1 2 3)) y un dict (#(struct:un-diccionario #((Junior) #(123456789)))).
+evaluar-definicion: La variable numeros es de tipo #(struct:tipo-complejo #(struct:lista-tipo #(struct:entero-tipo))) y recibio #(struct:un-vector-lf #(#(1 2 3)))
 
-$ Programa 4 - Validacio de tipos de elementos internos de una estructura de datos
+$ Programa 4 - Validacion de tipos de los elementos internos de una lista
 GLOBALS {
-	list<int> numeros = (1,2,3.5,"Hola");
+    list<int> numeros = (1, 2, 3.5, "Hola");
 }
 PROGRAM {
-	proc main = lambda () { return numeros; };
+    proc main = lambda () { return numeros; };
 }
 evaluar-definicion: La variable numeros es de tipo #(struct:tipo-complejo #(struct:lista-tipo #(struct:entero-tipo))) y recibio (1 2 3.5 "Hola")
 
-$ Programa 5
+$ Programa 5 - void acepta cualquier valor y la variable puede cambiar de tipo con set
 GLOBALS {
-	list<void> numeros = (1,2,3.5,"Hola");
-	void estado = True;
+    void dato = 10;
+    list<void> mezcla = (1, 2.5, "Hola", True);
 }
 PROGRAM {
-	proc main = lambda () { return (numeros, estado); };
+    proc main = lambda () {
+        return BLOCK {
+            set dato -> "ahora soy string";
+            set dato -> (1, 2);
+            (dato, mezcla);
+        };
+    };
 }
-((1 2 3.5 "Hola") #t)
-
+((1 2) (1 2.5 "Hola" #t))
 ```
 
-# ==🔴Pregunta No. 12==
+# ==🟢Pregunta No. 12==
 
 Demuestre que su **interpretador** es útil para programar.   
 
@@ -457,11 +447,80 @@ La evaluación se realizará asÍ:
 - **Cualquier otra representación diferente a funciones con estado se le asignarán 0 pts.**
 ### Respuesta 
 
+`Vehiculo` y `Moto` guardan su estado en variables locales (`LOCALS`) y retornan su función `dispatch`, que con un `switch` decide qué método retornar según el mensaje. `Moto` crea internamente un `Vehiculo` y, en el `default` de su `switch`, le delega los mensajes que no conoce (herencia). Como la gramática solo permite invocar identificadores (`f(x)`, no `f(x)()`), los métodos retornados se invocan con los auxiliares `llamar` y `llamar-con`.
+
 ``` logic-fusion
-GLOBALS {}
-PROGRAM {
-	proc main = lambda () { return ...; };
+GLOBALS {
+    $ Clase padre: Vehiculo con los atributos marca y modelo
+    proc Vehiculo = lambda (string m, string mo) {
+        return LOCALS {
+            string marca  = m;
+            string modelo = mo;
+            proc getMarca  = lambda () { return marca; };
+            proc getModelo = lambda () { return modelo; };
+            proc setMarca  = lambda (string nueva) { return set marca -> nueva; };
+            proc setModelo = lambda (string nuevo) { return set modelo -> nuevo; };
+            proc dispatch  = lambda (string mensaje) {
+                return switch (mensaje) {
+                    case "getMarca"  : { getMarca }
+                    case "getModelo" : { getModelo }
+                    case "setMarca"  : { setMarca }
+                    case "setModelo" : { setModelo }
+                    default : { "la funcion no existe" }
+                };
+            };
+        } {
+            dispatch;
+        };
+    };
+
+    $ Clase hija: Moto agrega cilindrada y hereda de Vehiculo
+    proc Moto = lambda (string m, string mo, int c) {
+        return LOCALS {
+            proc vehiculo   = Vehiculo(m, mo);
+            int cilindrada  = c;
+            proc getCilindrada = lambda () { return cilindrada; };
+            proc setCilindrada = lambda (int nueva) { return set cilindrada -> nueva; };
+            proc dispatch = lambda (string mensaje) {
+                return switch (mensaje) {
+                    case "getCilindrada" : { getCilindrada }
+                    case "setCilindrada" : { setCilindrada }
+                    default : { vehiculo(mensaje) }
+                };
+            };
+        } {
+            dispatch;
+        };
+    };
+
+    $ Auxiliares para invocar el metodo que retorna el dispatch
+    proc llamar     = lambda (proc metodo) { return metodo(); };
+    proc llamar-con = lambda (proc metodo, void valor) { return metodo(valor); };
+
+    $ Retorna los atributos de una moto usando sus getters
+    proc describir = lambda (proc moto) {
+        return (llamar(moto("getMarca")),
+                llamar(moto("getModelo")),
+                llamar(moto("getCilindrada")));
+    };
 }
+PROGRAM {
+    proc main = lambda () {
+        return LOCALS {
+            proc moto1 = Moto("Yamaha", "MT-03", 321);
+            proc moto2 = Moto("Honda", "CB190R", 184);
+            proc moto3 = Moto("Suzuki", "GSX-S750", 749);
+        } {
+            print((describir(moto1), describir(moto2), describir(moto3)));
+            llamar-con(moto1("setMarca"), "Kawasaki");
+            llamar-con(moto1("setModelo"), "Z400");
+            llamar-con(moto1("setCilindrada"), 399);
+            (describir(moto1), describir(moto2), describir(moto3));
+        };
+    };
+}
+((Yamaha MT-03 321) (Honda CB190R 184) (Suzuki GSX-S750 749))
+(("Kawasaki" "Z400" 399) ("Honda" "CB190R" 184) ("Suzuki" "GSX-S750" 749))
 ```
 # ==🟢Pregunta No. 13==
 
