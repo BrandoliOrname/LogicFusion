@@ -5,8 +5,8 @@
 
 Jorge Luis Junior Lasprilla Prada - 2420662
 Daniel Andres Micolta Gongora - 2422033
-David Alejandro Garcia Grueso - PENDIENTE-CODIGO
-PENDIENTE-NOMBRE-BRANDON - PENDIENTE-CODIGO
+David Alejandro Garcia Grueso - 2438175
+Brandon Alexis Franco Flor - 2435998
 
 % Link del repositorio de GitHub
 https://github.com/BrandoliOrname/LogicFusion
