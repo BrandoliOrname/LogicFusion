@@ -430,7 +430,7 @@ PROGRAM {
 ((1 2) (1 2.5 "Hola" #t))
 ```
 
-# ==🔴Pregunta No. 12==
+# ==🟢Pregunta No. 12==
 
 Demuestre que su **interpretador** es útil para programar.   
 
@@ -447,11 +447,80 @@ La evaluación se realizará asÍ:
 - **Cualquier otra representación diferente a funciones con estado se le asignarán 0 pts.**
 ### Respuesta 
 
+`Vehiculo` y `Moto` guardan su estado en variables locales (`LOCALS`) y retornan su función `dispatch`, que con un `switch` decide qué método retornar según el mensaje. `Moto` crea internamente un `Vehiculo` y, en el `default` de su `switch`, le delega los mensajes que no conoce (herencia). Como la gramática solo permite invocar identificadores (`f(x)`, no `f(x)()`), los métodos retornados se invocan con los auxiliares `llamar` y `llamar-con`.
+
 ``` logic-fusion
-GLOBALS {}
-PROGRAM {
-	proc main = lambda () { return ...; };
+GLOBALS {
+    $ Clase padre: Vehiculo con los atributos marca y modelo
+    proc Vehiculo = lambda (string m, string mo) {
+        return LOCALS {
+            string marca  = m;
+            string modelo = mo;
+            proc getMarca  = lambda () { return marca; };
+            proc getModelo = lambda () { return modelo; };
+            proc setMarca  = lambda (string nueva) { return set marca -> nueva; };
+            proc setModelo = lambda (string nuevo) { return set modelo -> nuevo; };
+            proc dispatch  = lambda (string mensaje) {
+                return switch (mensaje) {
+                    case "getMarca"  : { getMarca }
+                    case "getModelo" : { getModelo }
+                    case "setMarca"  : { setMarca }
+                    case "setModelo" : { setModelo }
+                    default : { "la funcion no existe" }
+                };
+            };
+        } {
+            dispatch;
+        };
+    };
+
+    $ Clase hija: Moto agrega cilindrada y hereda de Vehiculo
+    proc Moto = lambda (string m, string mo, int c) {
+        return LOCALS {
+            proc vehiculo   = Vehiculo(m, mo);
+            int cilindrada  = c;
+            proc getCilindrada = lambda () { return cilindrada; };
+            proc setCilindrada = lambda (int nueva) { return set cilindrada -> nueva; };
+            proc dispatch = lambda (string mensaje) {
+                return switch (mensaje) {
+                    case "getCilindrada" : { getCilindrada }
+                    case "setCilindrada" : { setCilindrada }
+                    default : { vehiculo(mensaje) }
+                };
+            };
+        } {
+            dispatch;
+        };
+    };
+
+    $ Auxiliares para invocar el metodo que retorna el dispatch
+    proc llamar     = lambda (proc metodo) { return metodo(); };
+    proc llamar-con = lambda (proc metodo, void valor) { return metodo(valor); };
+
+    $ Retorna los atributos de una moto usando sus getters
+    proc describir = lambda (proc moto) {
+        return (llamar(moto("getMarca")),
+                llamar(moto("getModelo")),
+                llamar(moto("getCilindrada")));
+    };
 }
+PROGRAM {
+    proc main = lambda () {
+        return LOCALS {
+            proc moto1 = Moto("Yamaha", "MT-03", 321);
+            proc moto2 = Moto("Honda", "CB190R", 184);
+            proc moto3 = Moto("Suzuki", "GSX-S750", 749);
+        } {
+            print((describir(moto1), describir(moto2), describir(moto3)));
+            llamar-con(moto1("setMarca"), "Kawasaki");
+            llamar-con(moto1("setModelo"), "Z400");
+            llamar-con(moto1("setCilindrada"), 399);
+            (describir(moto1), describir(moto2), describir(moto3));
+        };
+    };
+}
+((Yamaha MT-03 321) (Honda CB190R 184) (Suzuki GSX-S750 749))
+(("Kawasaki" "Z400" 399) ("Honda" "CB190R" 184) ("Suzuki" "GSX-S750" 749))
 ```
 # ==🟢Pregunta No. 13==
 
