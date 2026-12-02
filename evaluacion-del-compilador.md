@@ -436,8 +436,6 @@ Demuestre que su **interpretador** es útil para programar. 
 
 Aunque el interpretador NO implementa el paradigma orientado a objetos, mediante 1 programa muestre que su **interpretador** tiene la capacidad de **SIMULAR objetos a través de funciones con estado (utilice funciones de despacho como se mostró en clase y haga uso de un Switch).** Esto se logra a través del uso de los paradigmas funcional e imperativo como se estudió en clase. Para esto, debe implementar una representación de las clases que se muestran en la imagen bajo el paradigma funcional utilizando estados locales a las funciones:
 
-![[POO.png.png]]
-
 La evaluación se realizará asÍ:
 
 - **100% de los puntos:** si entrega una representación que permita "crear objetos" o funciones con estado que representen una "moto", que a su vez tienen acceso a otra función con estado que representan un vehículo simulando así la herencia. **La implementación deberá evidenciar la creación de 3 motos con diferentes cilindradas, marcas y modelos. Debe implementar las funciones setter y getter para cada "atributo".**
