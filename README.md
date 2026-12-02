@@ -719,7 +719,7 @@ PROGRAM {
 PROGRAM {
     proc main = lambda () { return solve(f); };
 }
-(satisfactible (#f #f #f))
+(satisfactible (#f #t #f))
 ```
 
 ### Procedimientos y recursión
